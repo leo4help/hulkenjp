@@ -7,14 +7,16 @@
 {"id": "edm", "nav": "專題 · 黑五 EDM", "title": str, "tag": str, "lead": str,
  "table": {"head": [...], "rows": [[...], ...], "note": str},
  "bullets": [str, ...],          # **粗體** → <b>
- "reco_title": str, "reco": [str, ...], "foot": str}
+ "reco_title": str, "reco": [str, ...], "foot": str,
+ "editor": true}                 # 選填：編輯者專用區塊（W48 起）→ 放在報告最後的獨立段落，只有 canEdit 且非檢視者模式才顯示
+                                 # 注意：只是前端隱藏，內容仍在 HTML 原始碼裡，不要放機密
 
 單獨執行：python3 scripts/week_extra.py --html 2026W47/hulken_week47_report.html --week 2026-11-19
 """
 import argparse, html as _h, json, os, re
 
 BEGIN, END = '<!-- WEEK-EXTRA:BEGIN -->', '<!-- WEEK-EXTRA:END -->'
-NAV_RE = re.compile(r'\n\s*<a href="#[^"]+" data-extra-nav>[^<]*</a>')
+NAV_RE = re.compile(r'\n\s*<a href="#[^"]+"[^>]*data-extra-nav>[^<]*</a>')
 CSS_MARK = '/* week-extra */'
 CSS = CSS_MARK + '''
   .ex-card{background:#fff;border:1px solid var(--line);border-left:5px solid #3d6fb6;border-radius:14px;padding:20px 22px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px;margin-bottom:18px;}
@@ -31,6 +33,11 @@ CSS = CSS_MARK + '''
   .ex-list{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px;font-size:13.5px;line-height:1.75;}
   .ex-reco{background:#f3f7fd;border-radius:10px;padding:12px 16px;}
   .ex-reco b.t{display:block;margin-bottom:4px;color:#2b5592;}
+  .ex-editor{display:none;}
+  html.is-editor:not(.viewer-mode) .ex-editor{display:block;}
+  html.is-editor:not(.viewer-mode) a.ex-editor{display:inline-block;}
+  .ex-card.ed{border-left-color:#c0392b;}
+  .ex-card.ed .ex-tag{color:#c0392b;}
 /* week-extra end */
 '''
 
@@ -41,6 +48,9 @@ def load(path, week):
     if not os.path.exists(path):
         return []
     return json.load(open(path, encoding='utf-8')).get(week, [])
+
+EDITOR_HOOK = ('canEdit=!!j.canEdit;', "canEdit=!!j.canEdit;document.documentElement.classList.toggle('is-editor',canEdit);")
+
 
 def block(d):
     t = d.get('table')
@@ -55,7 +65,7 @@ def block(d):
         rc = (f'<div class="ex-reco"><b class="t">{md(d.get("reco_title","建議"))}</b><ol class="ex-list">' +
               ''.join(f'<li>{md(x)}</li>' for x in d['reco']) + '</ol></div>')
     foot = f'<p class="ex-note">{md(d["foot"])}</p>' if d.get('foot') else ''
-    return (f'<section id="{d["id"]}"><div class="ex-card"><span class="ex-tag">{md(d.get("tag",""))}</span>'
+    return (f'<section id="{d["id"]}"><div class="ex-card{" ed" if d.get("editor") else ""}"><span class="ex-tag">{md(d.get("tag",""))}</span>'
             f'<h3>{md(d["title"])}</h3><p class="ex-lead">{md(d.get("lead",""))}</p>{tbl}{bl}{rc}{foot}</div></section>')
 
 def apply(html, blocks):
@@ -64,14 +74,27 @@ def apply(html, blocks):
     html = NAV_RE.sub('', html)
     if not blocks:
         return html
-    if CSS_MARK not in html:
-        html = html.replace('</style>', CSS + '</style>', 1)
-    body = BEGIN + '\n  <div class="part-head" id="partX"><h2>本週專題</h2><span>額外分析與建議</span></div>\n  ' + \
-           '\n  '.join(block(b) for b in blocks) + '\n' + END
+    END_CSS = '/* week-extra end */'
+    while CSS_MARK in html and END_CSS in html:          # 上一週沿用的舊 CSS → 換成最新版
+        a = html.index(CSS_MARK); html = html[:a] + html[html.index(END_CSS, a) + len(END_CSS):]
+    html = html.replace('</style>', CSS + '</style>', 1)
+    pub = [b for b in blocks if not b.get('editor')]
+    edt = [b for b in blocks if b.get('editor')]
+    body = BEGIN
+    if pub:
+        body += '\n  <div class="part-head" id="partX"><h2>本週專題</h2><span>額外分析與建議</span></div>\n  ' + '\n  '.join(block(b) for b in pub)
+    if edt:
+        body += ('\n  <div class="ex-editor"><div class="part-head" id="partEd"><h2>編輯者專用</h2><span>只有編輯者看得到（檢視者模式也會隱藏）</span></div>\n  ' +
+                 '\n  '.join(block(b) for b in edt) + '</div>')
+    body += '\n' + END
+    if edt and EDITOR_HOOK[1] not in html:
+        assert EDITOR_HOOK[0] in html, 'canEdit hook not found'
+        html = html.replace(EDITOR_HOOK[0], EDITOR_HOOK[1], 1)
     anchor = '\n</div>\n<div id="lightbox"'
     assert anchor in html, 'report end anchor not found'
     html = html.replace(anchor, '\n' + body + anchor, 1)
-    nav = ''.join(f'\n  <a href="#{b["id"]}" data-extra-nav>{_h.escape(b.get("nav", b["title"]))}</a>' for b in blocks)
+    ED = ' class="ex-editor"'
+    nav = ''.join(f'\n  <a href="#{b["id"]}"{ED if b.get("editor") else ""} data-extra-nav>{_h.escape(b.get("nav", b["title"]))}</a>' for b in pub + edt)
     html = html.replace('\n</div></nav>', nav + '\n</div></nav>', 1)
     return html
 

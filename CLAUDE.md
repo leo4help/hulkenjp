@@ -480,3 +480,4 @@ Hulken Weekly Report/
 - W48 資料備註：Amazon 平台 12/2、R-Karte 12/2 尚未更新（待補）；樂天 RPP/TDA 11/25 後停投；Google 12/2 轉換延遲為 0；Bridge Bot_樂天流量停在 11/25、Claude_Analysis_Data 停在 11/04（週報未使用）。
 - 「待改的腳本」（Brief 切換）已完成。
 - **Amazon SB 計入週報（W48 起）：** 每週除 SP 外再跑 `python3 scripts/amazon_ads_api.py sb-searchterm <起> <迄> --out <週>/_data/amazon_sb_searchterm_api.json --csv amazon_data/Sponsored_Brands_SearchTerm_<起>_<迄>.csv`。`build_v2_week_data.py` 的 Amazon AD＝SP＋SB；報告 Amazon AD 展開為「SB 活動／AUTO 活動（SP）」→ 再展開品牌／非品牌（`amzTree`）。SB 為 14 天歸因、SP 為 7 天。品牌字規則加入 fuluken。
+- **編輯者專用區塊（W48 起）：** `extra_sections.json` 的區塊加 `"editor": true` → 放在報告最後的「編輯者專用」段落，nav 連結同樣隱藏；只有 API 回傳 canEdit 且非檢視者模式才顯示（html.is-editor）。「本週資料完整性」固定用這個方式。注意只是前端隱藏，內容仍在 HTML 原始碼。
