@@ -16,10 +16,51 @@ GitHub repo: `leo4help/hulkenjp`, branch `main`. **Account isolation rule (hard 
 
 ---
 
+## ⭐ 資料來源：KOL 授權金／授權資料／原廠標記／檔期 → 需求 Brief 系統 export（2026-12-02 使用者定案，優先於下方所有段落）
+
+**Bridge 停用的分頁：** `KOL_cost_data`、`KOL授權金`、`Meta 素材表（查看標記用）`（下方提到這三個分頁的舊說明一律作廢）。
+**Bridge 仍使用：** `Claude_Analysis_Data`（歷史 Meta／Google 數據）、`Bot_樂天流量`（樂天工作階段備援）。資料不完整要留警示（見下方）。
+
+**下載**（每週一次，存進週資料夾）：
+```
+B=https://hulken-meta-launch.hulkenjp.workers.dev/export; K=<金鑰>
+for f in status kol_daily_cost kol_periods meta_creatives checks; do curl -sf -H "Authorization: Bearer $K" "$B/$f.csv" -o "<週資料夾>/brief_$f.csv" || echo "FAIL $f"; done
+```
+- 金鑰：**一律讀專案的 `.secrets/hulken_export_key`**（使用者 2026-12-02 確認；gitignored；原檔在 Mac 的 `~/.hulken/export_key`，device_bash 讀不到）。讀法 `K=$(tr -d '\n\r ' < .secrets/hulken_export_key)`。金鑰**絕不印出、不寫進任何其他檔案或報告**。
+- 網路允許清單已加 `*.hulkenjp.workers.dev`。
+- **任何一支失敗（401＝金鑰錯）就停下來告訴使用者，不要用估計值補。**
+
+**各檔用途：**
+1. `kol_daily_cost`（每天一列；欄位 date, ref_row, kol_id, kol_name, ad_name(A:KOL-slug_), ad_name_row, period_id, cost, auth_end, source）
+   - 已含全部歷史（source＝legacy：Bridge 舊表凍結；system：系統依期間計算），不再混用 Bridge。
+   - 本週 KOL 授權金攤提＝本週 date 的 cost 加總（可加 `?from=YYYY-MM-DD&to=YYYY-MM-DD`）。
+   - 對應 Meta 廣告一律用 Row：廣告名稱 `R:<Row>` ＝ ref_row；不再比對 slug 拼法，`license_row_fix`／`name_alias` 等手動對照表不再需要。
+   - ref_row 空白的只有 2026/1～2 月、早於需求表的 6 段 → 用 ad_name 對應廣告名稱開頭（例 `A:KOL-Noponopisu_`）。
+2. `kol_periods`（每段授權一列：授權／延長／續約／無期限；欄位 period_id, kol_id, kol_name, slug, ref_row, kind, is_primary, start_date, end_date, open_ended, fee, fee_note, cost_start, cost_end, days, daily_cost, state, days_to_end, can_reuse, renew, negotiable, note）
+   - all.html 第一波授權金＝每位 KOL `is_primary=1` 的 fee。
+   - 續約分析：`days_to_end` 0～10 且 `state=執行中`。
+   - state 由期間自動算（待執行／執行中／無期限使用中／結束日未定／已結束），**不要再自己解析授權期間文字**。can_reuse=1 能持續使用素材；negotiable=1 結束後可洽談。
+3. `meta_creatives`（row 為唯一鍵）
+   - `origin_tag`＝原廠標記（KOL／原廠／wakazo／日廠-Wack 等）；`season`＝檔期（由 Campaign 名稱 Z: 同步，例 黑五、再入荷；取代 build_v2_week_data.py 的 CAMPAIGN_NOTES 字串比對）；`ad_z`＝廣告名稱 Z:。
+   - `is_reuse=1`＝「二次利用」：網紅授權影片由我們的 IG 當一般素材 PO 出，沒有新的授權金；分析時可與 KOL 合作廣告分開看。
+4. `checks`（資料問題清單，level: error／warn／info）
+   - 週報只列 error 和 warn 的筆數，提醒使用者到 KOL 價碼頁「待確認」處理，**不要自己修正**。
+   - 已知早期斷點（2026 上半年廣告名稱沒有 R:、早期 KOL 廣告沒有授權資料）是永久 warn，對每週數字與 8 週趨勢沒有影響，不必每週提。
+5. `status`（各資料的 data_updated_at）
+   - `meta_creatives` 或 `kol_periods` 超過 7 天沒更新 → 報告留一行警示。
+
+**規則：**
+- 無期限授權：授權金攤到開始後 30 天（系統已算好）。延長、續約各自一段；無償延長 fee=0，不加授權金。
+- 含授權金 ROAS 的計算方式不變，只換資料來源。
+- 新 KOL 的 Row 會在 Caro 送出需求時自動補上；本週有授權金但 ref_row 空白的 KOL → 在報告提醒使用者。
+
+**首次照此流程跑時（尚未執行）要回報：** 本週 KOL 授權金攤提總額（legacy／system 各多少）、checks 的 error／warn 筆數、各資料的 data_updated_at，讓使用者核對。
+**待改的腳本（✅ W48 已完成）：** `build_mcp_bridge.py`（授權金列改讀 brief_kol_daily_cost、原廠標記改讀 brief_meta_creatives）、`update_kol_license_calc.py`（firstWave 改讀 brief_kol_periods 的 is_primary fee）、`build_v2_week_data.py`（檔期改讀 meta_creatives.season；移除 license_row_fix／name_alias 依賴）、續約分析改用 kol_periods。2026-12-02 已測試 export 可下載（當時為舊版檔名 kol_licenses，實際以本段 kol_periods 為準）。
+
 ## ⚠️ W41 起的新流程（2026-10-14，優先於下方舊步驟中衝突的部分）
 
 **⭐ W44 起的每週輸入（2026-11-04 定案，優先於下面所有舊清單；缺任何一項先停下來問使用者，不要做完才說）：**
-1. `Hulken_Claude_Bridge.xlsx`（使用者放進週資料夾），需要其中三個分頁（2026-11-04 定案）：
+1. `Hulken_Claude_Bridge.xlsx`（使用者放進週資料夾），需要其中三個分頁（2026-11-04 定案）：　**（2026-12-02 起作廢：這三個分頁改由需求 Brief 系統 export 提供，見上方⭐段落）**
    - `KOL_cost_data`：**授權金攤提以此為準**（Start Date＝當天、AD Name＝`A:KOL-xxx-<Row>_`、Cost＝當天攤提；表內有未來日期，只取本週）。驗證：1/16–11/04 與舊的 Claude_Analysis_Data 攤提列／歷史快取逐日逐人完全一致（差 0）。攤提＝費用 ÷ 實際付費期間天數；「無延長費續約」只延長授權期間不加錢，所以不要用 `KOL授權金` 的授權期間欄自己算。
    - `KOL授權金`：授權金計算機 firstWave、授權到期／待執行追蹤。
    - `Meta 素材表（查看標記用）`：原廠標記對照（MCP 沒有這欄）。
@@ -415,6 +456,7 @@ Hulken Weekly Report/
 - W45 待補：Amazon 11/11 工作階段（業務報告更新後補，目前平台 CVR 用 11/5–11/10）；新 Row 209–211（再入荷 RT）素材表沒有原廠標記，顯示 NULL。
 - **W46 起的 v2 每週建置（2026-11-19 定案，取代 W45 的臨時計算）：** ① 快取推進（同前）→ ② Meta MCP → `mcp_to_csv.py meta`、Google MCP → `mcp_to_csv.py google` → `build_mcp_bridge.py` 產生 `_mcp.xlsx` → ③ 非 MCP 數字寫進 `<週>/_data/manual_inputs.json`（chatgpt＝`openai_ads.py`；shopify＝Shopify MCP sales＋sessions（含 cart／reach／comp）週加總；funnel＝`FROM sessions ... GROUP BY referrer_name` 依 Meta＝instagram+facebook+threads、Google＝google+googlesyndication、ChatGPT＝chatgpt 加總；rakuten_ads／rakuten_platform（`rakuten_orders.py`，R-Karte アクセス人数抓不到時 sessions 填 null）；amazon_platform（Seller Central 業務報告 102，內建瀏覽器；改日期要 reload 才會重抓，表格欄位是橫向虛擬捲動，總計列在 innerText 可直接讀）＋note＋cvrLabel；license_row_fix、name_alias）→ ④ `python3 scripts/build_v2_week_data.py <本週> <起始日> <上週>` 產生 `_data/` 全部 JSON（8 週表往前推一週、YTD 加一週、素材表 WoW 基準＝上週素材 JSON）→ ⑤ `build_weekly_report_v2.py` → all.html 三支 → manifest／weeks → 縮圖 → 瀏覽器檢查。
 - **W48 起使用者不放任何檔案（2026-11-25 確認）：** 週資料夾 `<年>W<週>/`（含 `_data/`）由 Claude 自己建立；Bridge、Amazon SP 搜尋字詞 CSV、各平台數字都由 Claude 抓。使用者只需在 Chrome 保持登入 Amazon Ads／Seller Central／樂天 RMS（ad.rms 與 R-Karte）；遇到登出就停下來請他登入。
+- **Bridge 資料不完整要留警示（2026-12-02 使用者指示）：** 讀 Bridge 任何分頁時，若發現本週該有的資料缺日、缺列、停在舊日期或明顯沒更新，週報照做但要在報告註記（manual_inputs 的 note／rakuten_note 等）並在回報時列出警示，不可默默沿用舊資料。另：歷史媒體數據已存在 `_cache/ad_data_historical_cache.pkl.gz`（2026-01-01 起，每週由前一週的 `_mcp.xlsx` 推進），Bridge 的 Claude_Analysis_Data 原始列實際上已不需要；KOL 授權金與原廠標記預計改由新需求 Brief 系統（Cloudflare Worker export）提供，切換規則待使用者下次製作週報時給。
 - **Bridge 改由 Google Sheet 取得（2026-11-26 使用者要求，W48 起）：** 使用者不再手動放 Bridge。每週用 Google Drive MCP（`download_file_content`，匯出 xlsx）下載 https://docs.google.com/spreadsheets/d/17BxdPA2jhVfxpSkzsH1S11gdtL0zUQKgcOQiVB6HMsE ，存成 `<週>/Hulken_Claude_Bridge.xlsx`（KOL授權金 分頁、Mastersheet 的 Row／原廠標記都從這份讀）。Drive MCP 讀不到或分頁結構變了就停下來問。
 - **Amazon SP 搜尋字詞 CSV 改由瀏覽器下載（2026-11-25 使用者要求，W47 起）：** 使用者不再自己下載。Chrome 開 https://advertising.amazon.co.jp/campaign-manager/sp/campaigns/A08216252AAQGRWBFGJNI/ad-groups/284176840935564/ads?entityId=ENTITY2MPMU2HMHD647&accountId=amzn1.ads-account.g.apcxgnsievvv6sdtlc2hd1nv1 → 點「Search terms」分頁（直接打 search-terms 網址會被導回，要點分頁）→ 日期選本週起訖 → Apply → Export，檔案會下載到 ~/Downloads 的 `Sponsored_Products_SearchTerm_<Mon>_<D>_2026.csv`（~/Downloads 已授權掛載在 `$HOME/mnt/Downloads`）→ 複製到 `<週>/` 與 `amazon_data/`。注意匯出上限 300 列，合計會比 UI 略低（歷來同基準）。
 - **助攻係數參考表（all.html 計算機下方，2026-11-26 使用者要求，W47 起每週更新）：** Caro（KOC 簽約負責人）擔心只看 Meta ROAS 會誤殺助攻好的 KOC。計算機公式不變，下方加一張參考表＋定義說明。每週步驟：① Shopify MCP `run-analytics-query`：`FROM sales SHOW total_sales, orders GROUP BY utm_content WITH FIRST_CLICK_ATTRIBUTION, LAST_CLICK_ATTRIBUTION SINCE 2026-01-01 UNTIL <週末日> ORDER BY total_sales__first_click DESC LIMIT 3000`，結果 JSON 存 `<週>/_data/shopify_first_last_click.json`（utm_content＝Meta 廣告 ID）；② 結果中不在 `_cache/meta_ad_names.json` 的廣告 ID，用 Meta MCP `ads_get_ad_entities`(level ad, object_ids, fields id,name) 補進去（累積檔，不要覆蓋舊的）；③ all.html 三支跑完後執行 `python3 scripts/update_assist_coef.py --bridge <週>/Hulken_Claude_Bridge_mcp.xlsx --bridge-cutoff <起始日> --shopify <週>/_data/shopify_first_last_click.json --end-date <週末日>`（以 `<!-- assist-coef start/end -->` 標記整段替換，可重跑）。定義：首尾營收＝首次×50%＋最後×50%；係數＝(Row 首尾營收÷Row Meta 營收)÷全帳戶平均比例（W47＝0.62）；表中 ROAS 一律含授權金（使用者 2026-11-26 指定）：Meta ROAS（含授權金）＝Meta 營收÷(媒體花費＋期間內攤提授權金 ghost rows)；調整後 ROAS＝Meta ROAS（含授權金）×係數（限 0.6～1.5）；表上方有「Meta ROAS（含授權金）大於/小於 X」「調整後 ROAS 大於/小於 Y」篩選器；門檻維持預設（使用者 2026-11-26：先用現在條件）；入口型 ≥1.2、偏收割 ≤0.8；首次＋最後訂單 <15 筆或上線 <21 天 → 以 Meta 為準；只列累計媒體花費 ≥¥30,000 的 KOL。門檻是 Claude 提的預設值，使用者／Caro 若要改，改腳本頂端常數。輸出若顯示 unmapped ad ids with sales > 0，代表 ②沒補齊。
@@ -428,3 +470,12 @@ Hulken Weekly Report/
 - **本週 Highlight 接回 v2（W46，使用者要求把討論結論放在 Highlight 當 To Do）：** `build_weekly_report_v2.py` 結尾呼叫 `week_highlight.apply()`，`highlights.json` 有登錄該週才出現，位置在 Part 1 標題之前、nav 第一個；文字一樣可線上編輯（/api/highlights）。push 要加 `highlights.json`。
 - **Amazon 平台 CVR 小字**：`report_v2.js` 原本寫死「11/5–11/10」，W46 改為讀 `C[-1].platform.cvrLabel`（W45 資料已補 cvrLabel）。
 - W46 資料備註：Amazon 業務報告 11/18 尚未提供（平台以 11/12–11/17 六天計，WoW 偏低）；樂天本週無廣告數據（使用者告知），平台營收用受注 API、工作階段未取得；KOL_cost_data 授權金列命名例外：`A:KOL-natsuki-228`→Row229、`A:KOL-shachi-228`→Row228、`A:KOL-toku218`→Row218（manual_inputs 的 license_row_fix）；Row227 廣告名稱 `A:KOL-d_style_…` 因底線被切成 `KOL-d`，顯示名用 name_alias 改回 `KOL-d_style`（請使用者後台改名成不含底線）。新 Row 220–222、227 原廠標記 wakazo-kol（二次利用）。
+
+## W48（2026-11-26～12-02）腳本更新與資料備註
+- `build_mcp_bridge.py --brief-dir <W資料夾>`：授權金攤提改讀 `brief_kol_daily_cost.csv`（ghost row 名稱 = `{A段}-{Row}_`，對齊 Meta NameRow）；原廠標記改讀 `brief_meta_creatives.csv`。
+- `update_kol_license_calc.py --brief-periods <W資料夾>/brief_kol_periods.csv`：firstWave 改由 kol_periods（is_primary==1）產生；`--bridge` 改為選填。
+- `build_v2_week_data.py`：活動檔期（camp）與再利用（reuse）改讀 brief_meta_creatives 的 season / is_reuse。
+- Meta ad-level 一定要「逐日」撈，7 天一次撈會被截斷（W48 少約 22%）；合併後要對帳戶層級日總額。
+- Amazon 廣告：`scripts/amazon_ads_api.py sp-searchterm --out --csv`；日別 spCampaigns 存 `_data/amazon_sp_daily_api.json`。
+- W48 資料備註：Amazon 平台 12/2、R-Karte 12/2 尚未更新（待補）；樂天 RPP/TDA 11/25 後停投；Google 12/2 轉換延遲為 0；Bridge Bot_樂天流量停在 11/25、Claude_Analysis_Data 停在 11/04（週報未使用）。
+- 「待改的腳本」（Brief 切換）已完成。

@@ -39,6 +39,9 @@ def main():
     ap.add_argument('--google-csv', required=True)
     ap.add_argument('--week-start', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--brief-dir', default=None,
+                    help='2026-12-02 起：需求 Brief 系統 export 所在資料夾（brief_kol_daily_cost.csv、brief_meta_creatives.csv）。'
+                         '有給就以它取代 Bridge 的 KOL_cost_data 與 Meta 素材表')
     a = ap.parse_args()
     ws = pd.Timestamp(a.week_start)
 
@@ -50,7 +53,37 @@ def main():
         br = pd.DataFrame(columns=COLS)
     cols = list(br.columns) if len(br.columns) else COLS
     is_lic = br['行銷活動名稱'].isna() | (br['行銷活動名稱'].astype(str).str.strip() == '-')
-    if 'KOL_cost_data' in x.sheet_names:
+    brief_mc = None
+    if a.brief_dir:
+        import os
+        brief_mc = pd.read_csv(os.path.join(a.brief_dir, 'brief_meta_creatives.csv'))
+        # Row → 廣告名稱的 A: 段（讓授權金列的 NameRow 與 Meta 廣告一致，一律以 Row 對應，不比對 slug）
+        a_by_row = {}
+        for r_, n_ in zip(brief_mc['row'], brief_mc['ad_name']):
+            m_ = re.match(r'(A:[^_]+)', str(n_))
+            if m_ and pd.notna(r_):
+                a_by_row[int(r_)] = m_.group(1)
+        k = pd.read_csv(os.path.join(a.brief_dir, 'brief_kol_daily_cost.csv'))
+        k['date'] = pd.to_datetime(k['date'])
+        k = k[(k['date'] >= ws) & (k['date'] <= ws + pd.Timedelta(days=6))]
+        def lic_name(rr, fallback):
+            if pd.notna(rr) and int(rr) in a_by_row:
+                return f'{a_by_row[int(rr)]}-{int(rr)}_'
+            return fallback if pd.notna(fallback) else None
+        lic = pd.DataFrame({c: [None] * len(k) for c in cols})
+        lic['分析報告開始'] = k['date'].values
+        lic['分析報告結束'] = k['date'].values
+        lic['廣告名稱'] = [lic_name(rr, fb) for rr, fb in zip(k['ref_row'], k['ad_name_row'].where(k['ad_name_row'].notna(), k['ad_name']))]
+        lic['行銷活動名稱'] = '-'
+        lic['廣告組合名稱'] = '-'
+        lic['花費金額 (JPY)'] = k['cost'].values
+        for c in ['購買次數', '購買轉換值', '連結點擊次數', '曝光次數', '加到購物車次數']:
+            lic[c] = 0
+        lic['原廠標記'] = 'KOL'
+        keep = pd.concat([x_ for x_ in (br[br['分析報告開始'] < ws], lic) if len(x_)], ignore_index=True)
+        print(f'license rows from Brief kol_daily_cost: {len(lic)} (week total {lic["花費金額 (JPY)"].sum():,.0f}; '
+              f'by source {k.groupby("source")["cost"].sum().round().to_dict()})')
+    elif 'KOL_cost_data' in x.sheet_names:
         # 2026-11-04 起攤提以 KOL_cost_data 為準（Start Date = 當天、AD Name = 'A:KOL-xxx-<Row>_'、Cost = 當天攤提）。
         # 驗證：1/16–11/04 與 Claude_Analysis_Data 攤提列／歷史快取逐日逐人完全一致。
         k = pd.read_excel(x, 'KOL_cost_data')
@@ -71,7 +104,10 @@ def main():
     else:
         keep = br[(br['分析報告開始'] < ws) | is_lic]
 
-    tags = pd.read_excel(x, TAG_SHEET) if TAG_SHEET in x.sheet_names else pd.DataFrame(columns=['後台名稱', '原廠標記'])
+    if brief_mc is not None:
+        tags = pd.DataFrame({'後台名稱': brief_mc['ad_name'], '原廠標記': brief_mc['origin_tag']})
+    else:
+        tags = pd.read_excel(x, TAG_SHEET) if TAG_SHEET in x.sheet_names else pd.DataFrame(columns=['後台名稱', '原廠標記'])
     tags = tags.dropna(subset=['後台名稱'])
     by_name = {_clean(n): t for n, t in zip(tags['後台名稱'], tags['原廠標記']) if pd.notna(t)}
     by_row = {}

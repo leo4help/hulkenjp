@@ -60,6 +60,13 @@ LIC = dict(total=round(lic['花費金額 (JPY)'].sum()), byRow=dict(sorted(byRow
 # ---- 素材 ----
 alias = M.get('name_alias', {})
 CAMPAIGN_NOTES = {'Z:黑五': '黑五', '再入荷': '再入荷'}  # 行銷活動名稱關鍵字 → 素材表活動標籤；新增檔期在這裡加
+# 2026-12-02 起：檔期與二次利用改讀需求 Brief 系統 export（<週>/brief_meta_creatives.csv，row 為唯一鍵）；沒有檔案才退回 CAMPAIGN_NOTES
+_bmc = os.path.join(os.path.dirname(D), 'brief_meta_creatives.csv')
+SEASON, REUSE = {}, {}
+if os.path.exists(_bmc):
+    _b = pd.read_csv(_bmc)
+    SEASON = {int(r): str(v) for r, v in zip(_b['row'], _b['season']) if pd.notna(r) and pd.notna(v) and str(v).strip()}
+    REUSE = {int(r): bool(v) for r, v in zip(_b['row'], _b['is_reuse']) if pd.notna(r) and pd.notna(v)}
 prevC = {c['row']: c for c in J(os.path.join(P, f'meta_creatives_w{int(prev[-2:])}.json'))}
 mm = meta[meta.Row.notna()].copy()
 mm['flag'] = mm.apply(lambda r: 'RT' if ('再入荷' in str(r['行銷活動名稱']) or '_D:RT' in str(r['行銷活動名稱'])) else ('T' if r.testFlag == 'TEST' else 'G'), axis=1)
@@ -77,7 +84,8 @@ for row, g in mm.groupby('Row'):
              prev_cost=pc['cost'] if pc else None, prev_rev=pc['rev'] if pc else None, prev_imp=pc['imp'] if pc else None,
              prev_clicks=pc['clicks'] if pc else None, prev_pur=pc['pur'] if pc else None)
     camps = ' '.join(g['行銷活動名稱'].astype(str).unique())
-    c['camp'] = [lab for key, lab in CAMPAIGN_NOTES.items() if key in camps]  # 活動標籤（W47 起：Z:黑五 等），素材表顯示並可篩選
+    c['camp'] = ([SEASON[row]] if row in SEASON else []) if SEASON or REUSE else [lab for key, lab in CAMPAIGN_NOTES.items() if key in camps]  # 活動標籤：W48 起讀 Brief season
+    if REUSE.get(row): c['reuse'] = True
     CR.append(c)
     for _, r in g.groupby('廣告名稱'):
         x = agg(r); lines.append(f"{row}|{nm}|{c['flags'][0]}|{x['cost']}|{x['imp']}|{x['clicks']}|{int(round(x['conv']))}|{x['rev']}")

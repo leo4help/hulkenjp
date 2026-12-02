@@ -127,16 +127,36 @@ def build_records(bridge_path, year, sheet_name='KOL授權金'):
     return valid, zero_or_undated
 
 
+def build_records_brief(csv_path):
+    """2026-12-02 起：讀需求 Brief 系統 kol_periods export；第一波＝每位 KOL is_primary=1 的那一段。"""
+    df = pd.read_csv(csv_path)
+    df = df[(df['is_primary'] == 1) & df['ref_row'].notna()]
+    valid, zero_or_undated = {}, []
+    for _, r in df.iterrows():
+        rownum = str(int(r['ref_row']))
+        fee = float(r['fee']) if pd.notna(r['fee']) else None
+        days = int(r['days']) if pd.notna(r['days']) else None
+        if fee and fee > 0 and days and days > 0 and pd.notna(r['start_date']) and pd.notna(r['end_date']):
+            valid[rownum] = {'fee': round(fee), 'days': days, 'start': str(r['start_date'])[:10], 'end': str(r['end_date'])[:10]}
+        else:
+            zero_or_undated.append(rownum)
+    return valid, zero_or_undated
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--bridge', required=True, help="This week's Hulken_Claude_Bridge.xlsx (must have a KOL授權金 tab)")
+    ap.add_argument('--bridge', default=None, help="(舊) Hulken_Claude_Bridge.xlsx with a KOL授權金 tab")
+    ap.add_argument('--brief-periods', default=None, help="2026-12-02 起：<週>/brief_kol_periods.csv（需求 Brief 系統）")
     ap.add_argument('--all-html', required=True, help='Current all.html to update')
     ap.add_argument('--out', required=True, help='Path to write the updated all.html to')
     ap.add_argument('--year', type=int, default=YEAR_DEFAULT, help='Year to assume for bare M/D dates in 授權期間')
     ap.add_argument('--sheet-name', default='KOL授權金', help="Tab name to read (default 'KOL授權金' in the Bridge file; the full Halken JP_Mastersheet.xlsx carries the same data under 'KOL 價碼' -- confirmed by the user 2026-09-10)")
     args = ap.parse_args()
 
-    valid, zero_or_undated = build_records(args.bridge, args.year, args.sheet_name)
+    if args.brief_periods:
+        valid, zero_or_undated = build_records_brief(args.brief_periods)
+    else:
+        valid, zero_or_undated = build_records(args.bridge, args.year, args.sheet_name)
 
     html = open(args.all_html, encoding='utf-8').read()
     m = re.search(r'const LIC_ROW_DATA = (\{.*?\});\n', html, re.S)
