@@ -13,6 +13,7 @@
   python3 scripts/amazon_ads_api.py profiles              # 列出廣告帳戶 profile（JP 店選一個存起來）
   python3 scripts/amazon_ads_api.py use-profile <id>
   python3 scripts/amazon_ads_api.py sp-searchterm 2026-11-19 2026-11-25 [--out file.json] [--csv amazon_data/Sponsored_Products_SearchTerm_<起>_<迄>.csv]
+  python3 scripts/amazon_ads_api.py sb-searchterm 2026-11-26 2026-12-02 [--out _data/amazon_sb_searchterm_api.json] [--csv amazon_data/Sponsored_Brands_SearchTerm_<起>_<迄>.csv]
   python3 scripts/amazon_ads_api.py download <reportId> [--out ...] [--csv ...]
 需要組織網路允許清單：api.amazon.co.jp、advertising-api-fe.amazon.com，以及報表下載用的 S3 網域。
 """
@@ -109,6 +110,20 @@ def main():
         rid = j['reportId']
         print('reportId', rid, flush=True)
         fetch_report(e, rid, out)
+    elif cmd == 'sb-searchterm':     # SB（Sponsored Brands）搜尋字詞；SB 歸因為 14 天（purchases／sales），SP 為 7 天
+        d1, d2 = sys.argv[2], sys.argv[3]
+        out = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else None
+        body = {'name': f'SB searchterm {d1}~{d2}', 'startDate': d1, 'endDate': d2, 'configuration': {
+            'adProduct': 'SPONSORED_BRANDS', 'groupBy': ['searchTerm'], 'reportTypeId': 'sbSearchTerm',
+            'timeUnit': 'SUMMARY', 'format': 'GZIP_JSON',
+            'columns': ['campaignName', 'campaignId', 'adGroupName', 'searchTerm', 'keywordText', 'matchType',
+                        'impressions', 'clicks', 'cost', 'purchases', 'sales']}}
+        st, j = api(e, '/reporting/reports', body, 'application/vnd.createasyncreportrequest.v3+json', 'POST')
+        if st not in (200, 202):
+            sys.exit(f'create report error {st}: {j}')
+        rid = j['reportId']
+        print('reportId', rid, flush=True)
+        fetch_report(e, rid, out)
     elif cmd == 'download':          # 重新下載既有報表：download <reportId> [--out file]
         out = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else None
         fetch_report(e, sys.argv[2], out)
@@ -121,10 +136,10 @@ def to_csv(rows, path):
     import csv
     agg = {}
     for r in rows:
-        k = (r.get('searchTerm') or '', r.get('targeting') or '')
+        k = (r.get('searchTerm') or '', r.get('targeting') or r.get('keywordText') or '')
         a = agg.setdefault(k, [0, 0, 0.0, 0, 0.0])
         a[0] += int(r.get('impressions') or 0); a[1] += int(r.get('clicks') or 0); a[2] += float(r.get('cost') or 0)
-        a[3] += int(r.get('purchases7d') or 0); a[4] += float(r.get('sales7d') or 0)
+        a[3] += int(r.get('purchases7d', r.get('purchases')) or 0); a[4] += float(r.get('sales7d', r.get('sales')) or 0)
     with open(path, 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.writer(f)
         w.writerow(['Customer search term', 'Keywords', 'Impressions', 'Clicks', 'Total cost (JPY)', 'Purchases', 'Sales (JPY)', 'ROAS'])
@@ -152,7 +167,7 @@ def fetch_report(e, rid, out):
             json.dump(rows, open(out, 'w', encoding='utf-8'), ensure_ascii=False)
         if '--csv' in sys.argv:
             to_csv(rows, sys.argv[sys.argv.index('--csv') + 1])
-        tot = {k: sum(float(r.get(k) or 0) for r in rows) for k in ('impressions', 'clicks', 'cost', 'purchases7d', 'sales7d')}
+        tot = {k: sum(float(r.get(k) or 0) for r in rows) for k in ('impressions', 'clicks', 'cost', 'purchases7d', 'sales7d', 'purchases', 'sales') if any(k in r for r in rows[:1])}
         print(len(rows), 'rows', json.dumps(tot))
 
 

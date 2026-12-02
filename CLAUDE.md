@@ -479,3 +479,4 @@ Hulken Weekly Report/
 - Amazon 廣告：`scripts/amazon_ads_api.py sp-searchterm --out --csv`；日別 spCampaigns 存 `_data/amazon_sp_daily_api.json`。
 - W48 資料備註：Amazon 平台 12/2、R-Karte 12/2 尚未更新（待補）；樂天 RPP/TDA 11/25 後停投；Google 12/2 轉換延遲為 0；Bridge Bot_樂天流量停在 11/25、Claude_Analysis_Data 停在 11/04（週報未使用）。
 - 「待改的腳本」（Brief 切換）已完成。
+- **Amazon SB 計入週報（W48 起）：** 每週除 SP 外再跑 `python3 scripts/amazon_ads_api.py sb-searchterm <起> <迄> --out <週>/_data/amazon_sb_searchterm_api.json --csv amazon_data/Sponsored_Brands_SearchTerm_<起>_<迄>.csv`。`build_v2_week_data.py` 的 Amazon AD＝SP＋SB；報告 Amazon AD 展開為「SB 活動／AUTO 活動（SP）」→ 再展開品牌／非品牌（`amzTree`）。SB 為 14 天歸因、SP 為 7 天。品牌字規則加入 fuluken。

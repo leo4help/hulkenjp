@@ -157,7 +157,11 @@ function groupRows(k,Gx){if(k==='B'&&R.B[CUR]&&R.B[CUR].missing){const G=GROUPS.
   }else names.forEach(n=>{s+=chRow(G,n,'lvl1','',k)});
   if(k==='C'){const rx='<tr class="lvl1" data-parent="C" hidden><td>Amazon AD</td>';if(s.includes(rx)){
     s=s.replace(rx,'<tr class="lvl1 cat-row" data-parent="C" data-g="AMZ" hidden><td><span class="cat-chevron">›</span> Amazon AD</td>');
-    s+=['品牌','非品牌'].map(n=>`<tr class="lvl2" data-parent="AMZ" hidden><td>Amazon AD ${n}</td>${cells(met(R.amzSide[n][CUR]),met(R.amzSide[n][PRV]),{noPlat:true})}</tr>`).join('')}}
+    const add=(a,b)=>({cost:a.cost+b.cost,imp:a.imp+b.imp,clicks:a.clicks+b.clicks,conv:a.conv+b.conv,rev:a.rev+b.rev});
+    if(R.amzTree)R.amzTree.forEach(c=>{const tot=i=>add(c.sides['品牌'][i],c.sides['非品牌'][i]);
+      s+=`<tr class="lvl2 cat-row" data-parent="AMZ" data-g="${c.g}" hidden><td><span class="cat-chevron">›</span> ${c.name}</td>${cells(met(tot(CUR)),met(tot(PRV)),{noPlat:true})}</tr>`;
+      s+=['品牌','非品牌'].map(n=>`<tr class="lvl3" data-parent="${c.g}" hidden><td>${n}</td>${cells(met(c.sides[n][CUR]),met(c.sides[n][PRV]),{noPlat:true})}</tr>`).join('')});
+    else s+=['品牌','非品牌'].map(n=>`<tr class="lvl2" data-parent="AMZ" hidden><td>Amazon AD ${n}</td>${cells(met(R.amzSide[n][CUR]),met(R.amzSide[n][PRV]),{noPlat:true})}</tr>`).join('')}}
   return s}
 function bindExpand(t){t.querySelectorAll('tr.cat-row').forEach(r=>r.onclick=()=>{const g=r.dataset.g,open=!r.classList.contains('expanded');r.classList.toggle('expanded',open);
   const hide=id=>t.querySelectorAll(`tr[data-parent="${id}"]`).forEach(x=>{x.hidden=!open;if(!open&&x.dataset.g){x.classList.remove('expanded');hide(x.dataset.g)}});
@@ -205,7 +209,7 @@ function bindExpand(t){t.querySelectorAll('tr.cat-row').forEach(r=>r.onclick=()=
   if(k==='A')chipFilter(document.getElementById('rgA'),CKEYS,CSEL,()=>{calcMF();RB.redraw();drawTable()});
   const hints={A:`平台 = Shopify 總銷售額、CVR = 訂單數 ÷ 工作階段。官網漏斗：廣告渠道全選時為全站；篩選後改看該渠道導流的工作階段（依 Shopify 參照來源，Meta＝instagram／facebook／threads，含自然社群流量；Google＝google／googlesyndication，含自然搜尋；ChatGPT＝chatgpt，參照常被移除，數字偏低）。花費不含 KOL 授權金（本週 ¥${fInt(LIC)}），含授權金 ROAS 以小字顯示。ChatGPT 廣告 11/8 開始投放（30 天點擊＋1 天瀏覽歸因，花費約延遲 7–8 小時）；點 ChatGPT 可展開到廣告群組，上週數字為本週重抓（轉換會回補，可能與上週報告不同）。Google 轉換以轉換日計，之後幾天仍會回補。`,
     B:'平台 = R-Karte 売上／アクセス人数，平台 CVR = R-Karte 転換率（訂單數 = アクセス人数 × 転換率）。RPP 採 720 小時歸因；TDA 照報表（曝光為可視曝光）。RPP 曝光由點擊 ÷ CTR 推算。本週 RPP 未投放，TDA 11/6 起投放。',
-    C:'平台 = Seller Central 已訂購商品銷售額，CVR = 訂單商品數 ÷ 工作階段。Amazon AD 可展開為品牌（品牌字 hulken／ハルケン…＋自家 ASIN）／非品牌。廣告 = SP 搜尋字詞報表（主控台匯出上限 300 列）。'+(R.amzNote?R.amzNote+'。':'')};
+    C:'平台 = Seller Central 已訂購商品銷售額，CVR = 訂單商品數 ÷ 工作階段。Amazon AD 可展開為 SB 活動／AUTO 活動（SP），各自再分品牌（品牌字 hulken／ハルケン…＋自家 ASIN）／非品牌。廣告 = Amazon Ads API 搜尋字詞報表；SP 為 7 天歸因、SB 為 14 天歸因（W48 起計入 SB）。'+(R.amzNote?R.amzNote+'。':'')};
   document.getElementById('hint'+k).textContent=hints[k];
 });
 

@@ -38,15 +38,25 @@ labels = [f"{w}\n{s.month}/{s.day}" for w, s in zip(weeks, starts)]
 
 # ---------- Amazon 品牌 / 非品牌 ----------
 hist = amz.history(os.path.join(ROOT, 'amazon_data'), wend.isoformat())
-h8 = hist[hist['week'] >= pd.Timestamp(starts[0])]
-amzSide = {}
-for side in ['品牌', '非品牌']:
-    s = h8[h8['side'] == side].groupby('week')[['cost', 'sales', 'impr', 'clicks', 'orders']].sum()
-    amzSide[side] = [dict(cost=round(float(s.loc[pd.Timestamp(d), 'cost'])) if pd.Timestamp(d) in s.index else 0,
+histSB = amz.history(os.path.join(ROOT, 'amazon_data'), wend.isoformat(), prefix='Sponsored_Brands')   # W48 起
+
+
+def side_weeks(h):
+    out = {}
+    for side in ['品牌', '非品牌']:
+        s = h[h['side'] == side].groupby('week')[['cost', 'sales', 'impr', 'clicks', 'orders']].sum() if len(h) else pd.DataFrame(columns=['cost', 'sales', 'impr', 'clicks', 'orders'])
+        out[side] = [dict(cost=round(float(s.loc[pd.Timestamp(d), 'cost'])) if pd.Timestamp(d) in s.index else 0,
                           rev=round(float(s.loc[pd.Timestamp(d), 'sales'])) if pd.Timestamp(d) in s.index else 0,
                           imp=int(s.loc[pd.Timestamp(d), 'impr']) if pd.Timestamp(d) in s.index else 0,
                           clicks=int(s.loc[pd.Timestamp(d), 'clicks']) if pd.Timestamp(d) in s.index else 0,
                           conv=int(s.loc[pd.Timestamp(d), 'orders']) if pd.Timestamp(d) in s.index else 0) for d in starts]
+    return out
+
+
+# Amazon AD 展開：第一層 SB 活動／AUTO 活動（SP），第二層 品牌／非品牌
+amzTree = [dict(name='SB 活動', g='AMZSB', sides=side_weeks(histSB[histSB['week'] >= pd.Timestamp(starts[0])] if len(histSB) else histSB)),
+           dict(name='AUTO 活動', g='AMZAUTO', sides=side_weeks(hist[hist['week'] >= pd.Timestamp(starts[0])]))]
+amzSide = {k: [{m: a[m] + b[m] for m in a} for a, b in zip(amzTree[0]['sides'][k], amzTree[1]['sides'][k])] for k in ['品牌', '非品牌']}
 ex = amz.exclusion_candidates(hist, wstart.isoformat())
 EXCL = {x['term'].lower(): x for x in json.load(open(os.path.join(ROOT, 'scripts', 'amazon_excluded.json'), encoding='utf-8'))['items']}
 amzEx = [dict(term=r.term, seg=r.seg, cost=round(r.cost), orders=int(r.orders), weeks=int(r.weeks),
@@ -66,7 +76,7 @@ YTD = json.load(open(os.path.join(D, 'overview_ytd.json'), encoding='utf-8'))
 GYTD = json.load(open(os.path.join(D, 'groups_ytd.json'), encoding='utf-8'))
 FUNNEL = json.load(open(os.path.join(D, 'funnel_by_source.json'), encoding='utf-8'))
 GPTAG = json.load(open(os.path.join(D, 'chatgpt_adgroups.json'), encoding='utf-8')) if os.path.exists(os.path.join(D, 'chatgpt_adgroups.json')) else None
-data = dict(weeks=weeks, labels=labels, A=A, B=BC['B'], C=BC['C'], amzSide=amzSide, amzEx=amzEx,
+data = dict(weeks=weeks, labels=labels, A=A, B=BC['B'], C=BC['C'], amzSide=amzSide, amzTree=amzTree, amzEx=amzEx,
             creatives=CR, avgRoas=avgRoas, minSpend=5000, lic=LIC,
             amzNote=BC['C'][-1]['platform'].get('note', ''), ytd=YTD, G=GYTD, funnel=FUNNEL, gptAg=GPTAG)
 
@@ -96,8 +106,8 @@ CSS2 = r"""
   table.std td .sub{display:block;font-size:10.5px;color:var(--ink-faint);font-weight:600;margin-top:1px;}
   table.std td .dl{display:block;font-size:10.5px;font-weight:700;margin-top:1px;}
   table.std td .dl.up{color:var(--good);} table.std td .dl.down{color:var(--bad);} table.std td .dl.flat{color:var(--ink-faint);}
-  table.std tr.lvl1 td:first-child{padding-left:30px;} table.std tr.lvl2 td:first-child{padding-left:52px;}
-  table.std tr.lvl1 td,table.std tr.lvl2 td{background:#fbf8f1;}
+  table.std tr.lvl1 td:first-child{padding-left:30px;} table.std tr.lvl2 td:first-child{padding-left:52px;} table.std tr.lvl3 td:first-child{padding-left:76px;}
+  table.std tr.lvl1 td,table.std tr.lvl2 td,table.std tr.lvl3 td{background:#fbf8f1;}
   table.std tr.grp td{font-weight:700;}
   table.std td.na{color:var(--ink-faint);}
   .sub-h{font-size:14.5px;font-weight:800;color:var(--brand-deep);margin:26px 0 10px;}

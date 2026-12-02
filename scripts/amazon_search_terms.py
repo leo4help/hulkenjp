@@ -8,7 +8,7 @@ week, kept in amazon_data/ — gitignored raw data).
 
 Classification (user's standing rules, don't re-ask):
   * ASIN target  = search term matches ^b0[a-z0-9]{8}$ (case-insensitive)
-  * 品牌字        = non-ASIN term containing hulken / ハルケン / はるけん / フルケン / halken / 浩肯
+  * 品牌字        = non-ASIN term containing hulken / ハルケン / はるけん / フルケン / halken / fuluken / 浩肯
   * 品牌ASIN      = ASIN in scripts/amazon_own_asins.json (case-insensitive)
   * 品牌 = 品牌字 + 品牌ASIN; 非品牌 = 非品牌字 + 非品牌ASIN (everything else)
 Exclusion rule: cumulative cost > ¥5,000 with 0 orders, or > ¥10,000 with <= 1 order.
@@ -22,10 +22,10 @@ import glob, json, os, re
 import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BRAND_RE = re.compile(r'(?i)hulken|ハルケン|はるけん|フルケン|halken|浩肯')
+BRAND_RE = re.compile(r'(?i)hulken|ハルケン|はるけん|フルケン|halken|fuluken|浩肯')
 ASIN_RE = r'(?i)^b0[a-z0-9]{8}$'
 COLS = ['term', 'match', 'impr', 'clicks', 'cost', 'orders', 'sales', 'roas']
-FNAME_RE = re.compile(r'Sponsored_Products_SearchTerm_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})\.csv$')
+FNAME_RE = re.compile(r'Sponsored_(?:Products|Brands)_SearchTerm_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})\.csv$')
 
 
 def own_asins():
@@ -69,10 +69,10 @@ def manual_rows(path, week_start):
     return out
 
 
-def history(folder, upto_end=None):
+def history(folder, upto_end=None, prefix='Sponsored_Products'):
     """All weekly files in folder (optionally only weeks ending <= upto_end), tagged with week start."""
     frames = []
-    for p in sorted(glob.glob(os.path.join(folder, 'Sponsored_Products_SearchTerm_*.csv'))):
+    for p in sorted(glob.glob(os.path.join(folder, f'{prefix}_SearchTerm_*.csv'))):
         m = FNAME_RE.search(os.path.basename(p))
         if not m:
             continue

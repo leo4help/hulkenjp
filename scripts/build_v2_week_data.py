@@ -94,7 +94,11 @@ dump(f'meta_creatives_w{wnum}.json', CR); dump('kol_license_week.json', LIC)
 open(os.path.join(D, f'meta_ads_w{wnum}.txt'), 'w', encoding='utf-8').write('\n'.join(lines))
 
 # ---- Amazon AD ----
+# Amazon AD = SP（AUTO 活動）＋ SB（W48 起；SB 檔不存在就只算 SP）
 t = amz.load(os.path.join(ROOT, 'amazon_data', f'Sponsored_Products_SearchTerm_{ws}_{we}.csv'))
+_sb = os.path.join(ROOT, 'amazon_data', f'Sponsored_Brands_SearchTerm_{ws}_{we}.csv')
+if os.path.exists(_sb):
+    t = pd.concat([t, amz.load(_sb)], ignore_index=True)
 amzAd = dict(cost=round(t.cost.sum()), imp=int(t.impr.sum()), clicks=int(t.clicks.sum()), conv=int(t.orders.sum()), rev=round(t.sales.sum()))
 weekB = dict(week=W, channels=M['rakuten_ads'], platform=M['rakuten_platform'])
 if M.get('rakuten_missing'): weekB['missing'] = M['rakuten_missing']
