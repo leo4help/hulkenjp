@@ -22,7 +22,9 @@ const GROUPS={
   B:{name:'(B) 樂天',plat:'樂天',color:'#c9473f',src:R.B,ch:[['樂天 RPP','#c9473f'],['樂天 TDA','#e8928b']]},
   C:{name:'(C) Amazon',plat:'Amazon',color:'#e8a33d',src:R.C,ch:[['Amazon AD','#e8a33d']]}};
 const gWeek=(G,i)=>sum(G.ch.map(c=>G.src[i].channels[c[0]]));
-const gMet=(G,i)=>met(gWeek(G,i),G.src[i].platform);
+// 本週平台資料不完整時（platform.prevCmp），WoW 的上週平台數字改用上週同樣天數（W48 起）
+const platAt=(G,i)=>{const cp=G.src[CUR]&&G.src[CUR].platform&&G.src[CUR].platform.prevCmp;return (i===PRV&&cp)?{...G.src[i].platform,...cp}:G.src[i].platform};
+const gMet=(G,i)=>met(gWeek(G,i),platAt(G,i));
 const LIC=R.lic.total;
 
 /* ---------- SVG chart ---------- */
@@ -167,7 +169,7 @@ function bindExpand(t){t.querySelectorAll('tr.cat-row').forEach(r=>r.onclick=()=
   const hide=id=>t.querySelectorAll(`tr[data-parent="${id}"]`).forEach(x=>{x.hidden=!open;if(!open&&x.dataset.g){x.classList.remove('expanded');hide(x.dataset.g)}});
   if(open)t.querySelectorAll(`tr[data-parent="${g}"]`).forEach(x=>x.hidden=false);else hide(g)})}
 (function(){const t=document.getElementById('ovTable');SHARE={cur:sum(['A','B','C'].map(k=>gWeek(GROUPS[k],CUR))).cost,prv:sum(['A','B','C'].map(k=>gWeek(GROUPS[k],PRV))).cost};let s=HEAD+'<tbody>';['A','B','C'].forEach(k=>s+=groupRows(k));
-  const tot=i=>{const x=sum(['A','B','C'].map(k=>gWeek(GROUPS[k],i)));const m=met(x);m.prev=['A','B','C'].reduce((a,k)=>a+GROUPS[k].src[i].platform.sales,0);m.proas=div(m.prev,x.cost);m.pcvr=null;return m};
+  const tot=i=>{const x=sum(['A','B','C'].map(k=>gWeek(GROUPS[k],i)));const m=met(x);m.prev=['A','B','C'].reduce((a,k)=>a+platAt(GROUPS[k],i).sales,0);m.proas=div(m.prev,x.cost);m.pcvr=null;return m};
   const tc=tot(CUR),tp=tot(PRV),tl=sum(['A','B','C'].map(k=>gWeek(GROUPS[k],CUR)));
   s+=`<tr class="grand"><td>三通路合計</td>${cells(tc,tp,{licPlat:div(tc.prev,tl.cost+LIC),licAd:div(tl.rev,tl.cost+LIC)})}</tr>`;
   t.innerHTML=s+'</tbody>';bindExpand(t);

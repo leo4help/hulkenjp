@@ -481,3 +481,4 @@ Hulken Weekly Report/
 - 「待改的腳本」（Brief 切換）已完成。
 - **Amazon SB 計入週報（W48 起）：** 每週除 SP 外再跑 `python3 scripts/amazon_ads_api.py sb-searchterm <起> <迄> --out <週>/_data/amazon_sb_searchterm_api.json --csv amazon_data/Sponsored_Brands_SearchTerm_<起>_<迄>.csv`。`build_v2_week_data.py` 的 Amazon AD＝SP＋SB；報告 Amazon AD 展開為「SB 活動／AUTO 活動（SP）」→ 再展開品牌／非品牌（`amzTree`）。SB 為 14 天歸因、SP 為 7 天。品牌字規則加入 fuluken。
 - **編輯者專用區塊（W48 起）：** `extra_sections.json` 的區塊加 `"editor": true` → 放在報告最後的「編輯者專用」段落，nav 連結同樣隱藏；只有 API 回傳 canEdit 且非檢視者模式才顯示（html.is-editor）。「本週資料完整性」固定用這個方式。注意只是前端隱藏，內容仍在 HTML 原始碼。
+- **本週平台資料不完整時的 WoW（W48 起）：** 在 `manual_inputs.json` 的 `amazon_platform`（或其他平台）加 `prevCmp: {sales, orders, sessions, label}`＝上週同樣天數的值，報告 WoW 的上週平台營收／平台 ROAS／平台 CVR 與三通路合計改用它；8 週趨勢圖仍用上週完整值。資料補齊後拿掉 prevCmp。
