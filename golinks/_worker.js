@@ -12,6 +12,11 @@
  *
  * Pages settings (project hulken-go):
  *   D1 binding DB -> D1 database hulken-report (same DB as hulkenjp)
+ *   KV binding LINKS_KV -> KV namespace hulken-golinks (backup copy slug -> url, written by hulkenjp /api/links)
+ *
+ * Backup path (added 2026-12-07): if D1 still fails after 3 tries, the target is read from LINKS_KV
+ * (key = lower-cased slug) so visitors still land on the right page during a D1 outage. Clicks served
+ * from the backup are not counted. Without the KV binding the worker behaves exactly as before.
  */
 const HOME = "https://hulken.co.jp/";
 const SLUG_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -69,9 +74,23 @@ export default {
 
     let row = null;
     try {
-      await ensureSchema(env.DB);
-      row = await env.DB.prepare("SELECT slug, url FROM links WHERE slug = ?1 AND active = 1").bind(slug).first();
+      for (let i = 0; i < 3; i++) {
+        try {
+          await ensureSchema(env.DB);
+          row = await env.DB.prepare("SELECT slug, url FROM links WHERE slug = ?1 AND active = 1").bind(slug).first();
+          break;
+        } catch (e) {
+          // transient D1 errors ("Network connection lost." etc.) -> retry; give up after 3 tries (added 2026-12-07)
+          if (i === 2 || !/network connection lost|reset|internal error|timed? ?out|overloaded|retry/i.test(String(e && e.message))) throw e;
+          await new Promise((r) => setTimeout(r, 150 * Math.pow(3, i)));
+        }
+      }
     } catch (e) {
+      // D1 is down: fall back to the KV backup copy
+      try {
+        const backup = env.LINKS_KV ? await env.LINKS_KV.get(slug.toLowerCase()) : null;
+        if (backup && /^https?:\/\//i.test(backup)) return redirect(backup);
+      } catch (e2) { /* KV unavailable too */ }
       return redirect(HOME);
     }
     if (!row || !/^https?:\/\//i.test(row.url)) return redirect(HOME);

@@ -25,35 +25,42 @@
 const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_BYTES = 60000;
 
+/* D1 occasionally fails a query with a transient error such as "D1_ERROR: Network connection lost."
+ * (seen 2026-12-07 on /api/links). Cloudflare's guidance is to retry these. Added 2026-12-07. */
+const TRANSIENT_D1_RE = /network connection lost|storage caused object to be reset|reset because its code was updated|internal error|timed out|timeout|overloaded|too many requests|please retry/i;
+function isTransientD1(e) {
+  return TRANSIENT_D1_RE.test(String((e && e.message) || e || ""));
+}
+async function withD1Retry(fn, attempts = 3) {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      lastErr = e;
+      if (!isTransientD1(e) || i === attempts - 1) throw e;
+      await new Promise((r) => setTimeout(r, 150 * Math.pow(3, i))); // 150ms, 450ms
+    }
+  }
+  throw lastErr;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/insights") {
+    const API = {
+      "/api/insights": () => handleInsights(request, env, url),
+      "/api/highlights": () => handleHighlights(request, env, url),
+      "/api/links": () => handleLinks(request, env, url, ctx),
+      "/api/publish": () => handlePublish(request, env),
+    };
+    if (API[url.pathname]) {
       try {
-        return await handleInsights(request, env, url);
+        // GET is read-only, so a transient D1 failure can safely be retried server-side.
+        return await withD1Retry(API[url.pathname], request.method === "GET" ? 3 : 1);
       } catch (e) {
-        return json({ error: "server error: " + (e && e.message ? e.message : String(e)) }, 500);
-      }
-    }
-    if (url.pathname === "/api/highlights") {
-      try {
-        return await handleHighlights(request, env, url);
-      } catch (e) {
-        return json({ error: "server error: " + (e && e.message ? e.message : String(e)) }, 500);
-      }
-    }
-    if (url.pathname === "/api/links") {
-      try {
-        return await handleLinks(request, env, url);
-      } catch (e) {
-        return json({ error: "server error: " + (e && e.message ? e.message : String(e)) }, 500);
-      }
-    }
-    if (url.pathname === "/api/publish") {
-      try {
-        return await handlePublish(request, env);
-      } catch (e) {
-        return json({ error: "server error: " + (e && e.message ? e.message : String(e)) }, 500);
+        const msg = e && e.message ? e.message : String(e);
+        return json({ error: "server error: " + msg, retryable: isTransientD1(e) }, isTransientD1(e) ? 503 : 500);
       }
     }
     try {
@@ -364,6 +371,34 @@ const LINK_SLUG_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const LINK_RESERVED = new Set(["api", "robots", "favicon", "admin", "www"]);
 const LINK_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"; // no 0/o/1/l/i to avoid confusion on print
 
+/* KV backup of slug -> url for go.hulken.co.jp (added 2026-12-07). hulken-go reads it only when D1 fails.
+ * Binding LINKS_KV (namespace hulken-golinks) on both Pages projects. Every create/delete here mirrors to KV,
+ * and GET /api/links back-fills any link missing from KV (one-time per link, tracked with the key "__synced").
+ * All KV calls are best-effort: a KV problem never blocks creating/deleting a link. */
+const KV_SYNC_MARK = "__synced_v1";
+async function kvPutLink(env, slug, target) {
+  if (!env.LINKS_KV) return;
+  try { await env.LINKS_KV.put(String(slug).toLowerCase(), target); } catch (e) { /* best effort */ }
+}
+async function kvDeleteLink(env, slug) {
+  if (!env.LINKS_KV) return;
+  try { await env.LINKS_KV.delete(String(slug).toLowerCase()); } catch (e) { /* best effort */ }
+}
+async function kvBackfill(env, rows) {
+  if (!env.LINKS_KV || !rows || !rows.length) return;
+  try {
+    const raw = await env.LINKS_KV.get(KV_SYNC_MARK);
+    const done = new Set(raw ? JSON.parse(raw) : []);
+    const todo = rows.filter((r) => !done.has(String(r.slug).toLowerCase()));
+    if (!todo.length) return;
+    for (const r of todo.slice(0, 200)) {
+      await env.LINKS_KV.put(String(r.slug).toLowerCase(), r.url);
+      done.add(String(r.slug).toLowerCase());
+    }
+    await env.LINKS_KV.put(KV_SYNC_MARK, JSON.stringify([...done]));
+  } catch (e) { /* best effort */ }
+}
+
 let linksSchemaReady = false;
 async function ensureLinksSchema(db) {
   if (linksSchemaReady) return;
@@ -388,7 +423,7 @@ function randomSlug(n = 6) {
   return s;
 }
 
-async function handleLinks(request, env, url) {
+async function handleLinks(request, env, url, ctx) {
   if (!env.DB) return json({ error: "server misconfigured: D1 binding DB missing" }, 500);
   const user = await getUser(request, env);
   if (user.error) return json({ error: user.error }, user.status);
@@ -399,6 +434,7 @@ async function handleLinks(request, env, url) {
       `SELECT slug, url, note, clicks, created_by, created_at, last_click_at
        FROM links WHERE active = 1 ORDER BY created_at DESC LIMIT 500`
     ).all();
+    if (ctx && ctx.waitUntil) ctx.waitUntil(kvBackfill(env, results || []));
     return json({ me: user.email, isAdmin: user.canEdit, links: results || [] });
   }
 
@@ -430,6 +466,7 @@ async function handleLinks(request, env, url) {
     await env.DB.prepare(
       "INSERT INTO links (slug, url, note, created_by, created_at) VALUES (?1, ?2, ?3, ?4, ?5)"
     ).bind(slug, target, note, user.email, at).run();
+    await kvPutLink(env, slug, target);
     return json({ ok: true, link: { slug, url: target, note, clicks: 0, created_by: user.email, created_at: at, last_click_at: null } });
   }
 
@@ -442,6 +479,7 @@ async function handleLinks(request, env, url) {
       return json({ error: "只能刪除自己建立的短網址" }, 403);
     }
     await env.DB.prepare("DELETE FROM links WHERE slug = ?1").bind(slug).run();
+    await kvDeleteLink(env, slug);
     return json({ ok: true });
   }
 

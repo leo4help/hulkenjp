@@ -240,12 +240,21 @@
       .then(function(r){ return r.json().catch(function(){ return {error:'HTTP ' + r.status}; }).then(function(j){ if(!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
   }
 
+  function getWithRetry(n){
+    return api('GET').catch(function(e){
+      if(n <= 0 || /not signed in|token|audience|issuer|權限/.test(e.message)) throw e;
+      return new Promise(function(r){ setTimeout(r, 800); }).then(function(){ return getWithRetry(n - 1); });
+    });
+  }
+
   function refresh(){
-    return api('GET').then(function(j){
+    return getWithRetry(2).then(function(j){
       apiOk = true; me = String(j.me||'').toLowerCase(); isAdmin = !!j.isAdmin; links = j.links || [];
       renderList(); renderChips(); update();
     }).catch(function(e){
-      apiOk = false; renderList('讀不到短網址清單：' + e.message);
+      apiOk = false;
+      $('list').innerHTML = '<tr><td colspan="5" class="emptyrow">暫時讀不到短網址清單（紀錄沒有遺失）<br><span class="by">' + esc(e.message) + '</span><br><button class="btn ghost" id="reloadLinks" style="margin-top:10px">重新載入</button></td></tr>';
+      var rb = $('reloadLinks'); if(rb) rb.onclick = function(){ renderList('載入中…'); refresh(); };
       $('slugHint').textContent = '短網址功能需要在 hulkenjp.pages.dev 登入後使用。'; update();
     });
   }
