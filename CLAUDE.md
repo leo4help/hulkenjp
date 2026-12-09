@@ -485,3 +485,10 @@ Hulken Weekly Report/
 - 2026-12-07：Caro 回報 UTM 頁「最近建立的短網址」顯示 `server error: D1_ERROR: Network connection lost.`、看起來紀錄不見（重新整理幾次後恢復；之前也發生過一次）。原因是 D1 偶發的暫時性連線錯誤，資料沒有遺失。修正：`_worker.js` 所有 `/api/*` 改走 `withD1Retry()`（GET 遇到暫時性 D1 錯誤自動重試最多 3 次，150ms／450ms；寫入不重試以免重複；最後仍失敗回 503 + `retryable:true`）；`golinks/_worker.js` 查 slug 也重試 3 次（以前一出錯就把點擊的人導回首頁）；`utm/index.html` GET 失敗會在前端再自動重試 2 次，仍失敗則顯示「暫時讀不到（紀錄沒有遺失）」＋「重新載入」按鈕。
 - 2026-12-07（同日，使用者要求「D1 完全故障時也要跳到正確頁面」）：新增 KV 備援。KV namespace `hulken-golinks`，兩個 Pages 專案 Production 都綁成 `LINKS_KV`。hulkenjp `/api/links` 建立時寫 KV（key = 小寫 slug，value = 目標網址）、刪除時刪 KV；GET 列表時會把 KV 還沒有的舊連結補寫進去（`__synced_v1` 記錄已同步的 slug，每次最多 200 筆）。hulken-go 先查 D1（重試 3 次），D1 仍失敗才讀 KV 跳轉；KV 也沒有才導回首頁。KV 來的跳轉不計點擊。所有 KV 操作都是 best-effort，沒綁 KV 時行為與原本相同。KV 有最終一致性，新建的短網址約 1 分鐘內各地才讀得到備援。
 
+
+## W49（2026-12-03～12-09）備註
+- **Seller Central 恢復可用（2026-12-10）：** 12/5–12/7 Chrome／內建瀏覽器都被擋，12/10 起 Chrome 分頁可正常讀。平台數字直接在業務報告頁執行 `fetch('/business-reports/api', POST)`，query `{getReportData(input:{legacyReportId:"102:DetailSalesTrafficByTime",startDate,endDate,granularity:"DAY"}){rows}}`；欄位 x[0]=日期 epoch、x[1]=已訂購商品銷售額、x[5]=訂購商品數、x[23]=工作階段合計。週報製作時（週四早上）通常只有到週二，週三要用 prevCmp。讀不到時照舊用手動下載 URL。
+- **Shopify 數字：** run-analytics-query 不能用時，用 `mcp__Shopify__graphql_query` 的 `shopifyqlQuery(query:"FROM sales SHOW ...")`，結果與後台一致。
+- **二次運用（二次利用）判斷方式（W49 專題，老闆要求）：** 原本品牌合作的 KOC，走期結束後下載素材改用品牌粉專投放。廣告命名仍是 A:KOL，但 creative 的 `instagram_user_id`＝品牌 IG 17841478118159150（page 1201929692997531）且沒有 `instagram_branded_content`；KOC 合作素材用 KOC 本人帳號並掛品牌合作。需求 Brief 的 meta_creatives `is_reuse=1`（Z:二次利用，Row 219–227，origin_tag wakazo-kol）。分析時要排除快取中 goal '-' 的授權金列，否則花費會灌水。W46–W49 結果：二次運用媒體 ROAS 3.41（¥83.9 萬，4 支有花費）、KOC 合作 3.46（含授權金 1.80）、原廠 4.69。kol_periods 可二次運用（can_reuse=1）只有 11／135 個走期。
+- **build_weekly_report_v2.py 的「更新日期」用 dt.date.today()，device 是 UTC：** 一律用 `TZ=Asia/Tokyo python3 scripts/build_weekly_report_v2.py ...` 執行，否則日期會少一天。
+- W49 資料備註：Amazon 平台 12/9 未提供（prevCmp 11/26–12/1）；Google 12/9 轉換可能延遲；樂天 SS 12/4–12/11，TDA 12/4 起、RPP 12/5 起（720h 歸因）；Bridge Bot_樂天流量仍停在 11/25（改用 R-Karte）；Brief checks error 0／warn 9。新素材縮圖 256–261（257 輪播用原圖縮寬 228，其餘 64×64）。
