@@ -66,10 +66,11 @@ def block(d):
     if d.get('reco'):
         rc = (f'<div class="ex-reco"><b class="t">{md(d.get("reco_title","建議"))}</b><ol class="ex-list">' +
               ''.join(f'<li>{md(x)}</li>' for x in d['reco']) + '</ol></div>')
+    h3 = f'<h3>{md(d["title"])}</h3>' if d.get('title') else ''
     lead = f'<p class="ex-lead">{md(d["lead"])}</p>' if d.get('lead') else ''
     foot = f'<p class="ex-note">{md(d["foot"])}</p>' if d.get('foot') else ''
     return (f'<section id="{d["id"]}"><div class="ex-card{" ed" if d.get("editor") else ""}"><span class="ex-tag">{md(d.get("tag",""))}</span>'
-            f'<h3>{md(d["title"])}</h3>{lead}{tbl}{bl}{rc}{foot}</div></section>')
+            f'{h3}{lead}{tbl}{bl}{rc}{foot}</div></section>')
 
 def apply(html, blocks):
     if BEGIN in html:
@@ -97,7 +98,7 @@ def apply(html, blocks):
     assert anchor in html, 'report end anchor not found'
     html = html.replace(anchor, '\n' + body + anchor, 1)
     ED = ' class="ex-editor"'
-    nav = ''.join(f'\n  <a href="#{b["id"]}"{ED if b.get("editor") else ""} data-extra-nav>{_h.escape(b.get("nav", b["title"]))}</a>' for b in pub + edt)
+    nav = ''.join(f'\n  <a href="#{b["id"]}"{ED if b.get("editor") else ""} data-extra-nav>{_h.escape(b.get("nav") or b.get("title", ""))}</a>' for b in pub + edt)
     html = html.replace('\n</div></nav>', nav + '\n</div></nav>', 1)
     return html
 
