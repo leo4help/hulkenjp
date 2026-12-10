@@ -66,9 +66,10 @@ def block(d):
     if d.get('reco'):
         rc = (f'<div class="ex-reco"><b class="t">{md(d.get("reco_title","建議"))}</b><ol class="ex-list">' +
               ''.join(f'<li>{md(x)}</li>' for x in d['reco']) + '</ol></div>')
+    lead = f'<p class="ex-lead">{md(d["lead"])}</p>' if d.get('lead') else ''
     foot = f'<p class="ex-note">{md(d["foot"])}</p>' if d.get('foot') else ''
     return (f'<section id="{d["id"]}"><div class="ex-card{" ed" if d.get("editor") else ""}"><span class="ex-tag">{md(d.get("tag",""))}</span>'
-            f'<h3>{md(d["title"])}</h3><p class="ex-lead">{md(d.get("lead",""))}</p>{tbl}{bl}{rc}{foot}</div></section>')
+            f'<h3>{md(d["title"])}</h3>{lead}{tbl}{bl}{rc}{foot}</div></section>')
 
 def apply(html, blocks):
     if BEGIN in html:
