@@ -493,3 +493,4 @@ Hulken Weekly Report/
 - **build_weekly_report_v2.py 的「更新日期」用 dt.date.today()，device 是 UTC：** 一律用 `TZ=Asia/Tokyo python3 scripts/build_weekly_report_v2.py ...` 執行，否則日期會少一天。
 - W49 資料備註：Amazon 平台 12/9 未提供（prevCmp 11/26–12/1）；Google 12/9 轉換可能延遲；樂天 SS 12/4–12/11，TDA 12/4 起、RPP 12/5 起（720h 歸因）；Bridge Bot_樂天流量仍停在 11/25（改用 R-Karte）；Brief checks error 0／warn 9。新素材縮圖 256–261（257 輪播用原圖縮寬 228，其餘 64×64）。
 - **extra_sections 表格可強調列（W49 起）：** `table.hl` = 要加底色（#fff4d6）的列索引（0 起算），由 `scripts/week_extra.py` 處理。
+- **extra_sections 可展開＋排序表格（W49 起）：** 區塊用 `tree` 取代 `table`：`groups[{cells, v, hl, kids[{row, cells, v}]}]`，`v`＝排序用的原始數值（null 不參與排序）、`sort_from`＝從第幾欄開始可排序。點組別列展開各 Row（含縮圖、#Row），點欄名排序組內素材（再點反向），另有「全部展開」按鈕。W49 二次運用比較表即用此格式（資料由 _cache 的 Meta 逐日資料＋brief_kol_daily_cost 依 ref_row 算授權金）。

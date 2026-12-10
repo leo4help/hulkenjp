@@ -7,6 +7,10 @@
 {"id": "edm", "nav": "專題 · 黑五 EDM", "title": str, "tag": str, "lead": str,
  "table": {"head": [...], "rows": [[...], ...], "note": str,
            "hl": [1]},                # 選填：要加底色強調的列（0 起算，W49 起）
+ "tree": {"head": [...], "sort_from": 2,   # 選填（W49 起）：可展開＋可排序的表格，取代 table
+          "groups": [{"cells": [...], "v": [...], "hl": bool,
+                      "kids": [{"row": 245, "cells": [...], "v": [...]}]}],  # 點組別列展開各 Row；點欄名排序（只排組內的素材）
+          "note": str},
  "bullets": [str, ...],          # **粗體** → <b>
  "reco_title": str, "reco": [str, ...], "foot": str,
  "editor": true}                 # 選填：編輯者專用區塊（W48 起）→ 放在報告最後的獨立段落，只有 canEdit 且非檢視者模式才顯示
@@ -31,6 +35,22 @@ CSS = CSS_MARK + '''
   .ex-tbl th:first-child,.ex-tbl td:first-child{text-align:left;}
   .ex-tbl tr:last-child td{border-bottom:0;}
   .ex-tbl tr.hl td{background:#fff4d6;}
+  .ex-tree th.srt{cursor:pointer;user-select:none;}
+  .ex-tree th.srt:hover{color:var(--brand-deep);}
+  .ex-tree th.srt.on{color:#2b5592;}
+  .ex-tree tr.g.has-k{cursor:pointer;}
+  .ex-tree tr.g.has-k:hover td{background:#f7f3ea;}
+  .ex-tree tr.g.hl.has-k:hover td{background:#fbecc4;}
+  .ex-tree .car{display:inline-block;width:14px;color:var(--ink-soft);transition:transform .15s;}
+  .ex-tree tbody.open .car{transform:rotate(90deg);}
+  .ex-tree tbody:not(.open) tr.k{display:none;}
+  .ex-tree tr.k td{background:#fcfbf8;font-size:12.5px;}
+  .ex-tree tr.k td:first-child{padding-left:30px;}
+  .ex-tree .kl{display:flex;align-items:center;gap:8px;}
+  .ex-tree .kl img{width:26px;height:46px;object-fit:cover;border-radius:4px;border:1px solid var(--line);cursor:zoom-in;}
+  .ex-tree .kl .rn{font-weight:700;color:#2b5592;min-width:34px;}
+  .ex-tree-bar{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--ink-soft);}
+  .ex-tree-bar button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer;}
   .ex-note{font-size:12px;color:var(--ink-soft);line-height:1.7;margin:0;}
   .ex-list{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px;font-size:13.5px;line-height:1.75;}
   .ex-reco{background:#f3f7fd;border-radius:10px;padding:12px 16px;}
@@ -42,6 +62,28 @@ CSS = CSS_MARK + '''
   .ex-card.ed .ex-tag{color:#c0392b;}
 /* week-extra end */
 '''
+
+TREE_JS = """<script>(function(){
+document.querySelectorAll('.ex-tree').forEach(function(w){
+  var tb=w.querySelector('table');
+  tb.addEventListener('click',function(e){
+    var g=e.target.closest('tr.g.has-k'); if(g){g.parentNode.classList.toggle('open');return;}
+    var h=e.target.closest('th.srt'); if(!h)return;
+    var c=+h.dataset.c, dir=(h.dataset.dir==='desc')?'asc':'desc';
+    tb.querySelectorAll('th.srt').forEach(function(x){x.classList.remove('on');x.textContent=x.textContent.replace(/ [▼▲]$/,'');delete x.dataset.dir;});
+    h.dataset.dir=dir;h.classList.add('on');h.textContent+=(dir==='desc'?' ▼':' ▲');
+    tb.querySelectorAll('tbody').forEach(function(b){
+      var ks=[].slice.call(b.querySelectorAll('tr.k'));
+      ks.sort(function(a,z){var x=a.children[c].dataset.v,y=z.children[c].dataset.v;
+        if(x===undefined&&y===undefined)return 0;if(x===undefined)return 1;if(y===undefined)return -1;
+        return dir==='desc'?(+y)-(+x):(+x)-(+y);});
+      ks.forEach(function(k){b.appendChild(k);});
+    });
+  });
+  var bt=w.previousElementSibling; if(bt&&bt.querySelector('[data-tree-all]')){var btn=bt.querySelector('[data-tree-all]');
+    btn.addEventListener('click',function(){var bs=tb.querySelectorAll('tbody'),open=btn.textContent==='全部展開';
+      bs.forEach(function(b){if(b.querySelector('tr.k'))b.classList.toggle('open',open);});btn.textContent=open?'全部收合':'全部展開';});}
+});})();</script>"""
 
 def md(s):
     return re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', _h.escape(str(s)))
@@ -61,6 +103,33 @@ def block(d):
         tbl = ('<div class="ex-tbl"><table><thead><tr>' + ''.join(f'<th>{md(h)}</th>' for h in t['head']) +
                '</tr></thead><tbody>' + ''.join(('<tr class="hl">' if i in t.get('hl', []) else '<tr>') + ''.join(f'<td>{md(c)}</td>' for c in r) + '</tr>' for i, r in enumerate(t['rows'])) +
                '</tbody></table></div>' + (f'<p class="ex-note">{md(t["note"])}</p>' if t.get('note') else ''))
+    tr = d.get('tree')
+    if tr:
+        sf = tr.get('sort_from', 2)
+        th = ''.join(f'<th class="srt" data-c="{i}">{md(h)}</th>' if i >= sf else f'<th>{md(h)}</th>' for i, h in enumerate(tr['head']))
+        def cells(r, kid=False):
+            out = []
+            for i, c in enumerate(r['cells']):
+                v = r.get('v', [None] * len(r['cells']))[i]
+                dv = '' if v is None else f' data-v="{v}"'
+                if i == 0 and kid:
+                    img = (f'<img src="../AD Images/{r["row"]}.jpg" class="js-zoom" onerror="this.style.visibility=\'hidden\'">' if r.get('row') else '<span style="width:26px"></span>')
+                    rn = f'#{r["row"]}' if r.get('row') else '—'
+                    c = f'<span class="kl">{img}<span class="rn">{rn}</span><span>{md(c)}</span></span>'
+                elif i == 0:
+                    c = (('<span class="car">▸</span>' if r.get('kids') else '<span class="car"></span>') + md(c) +
+                         (f'<span style="color:var(--ink-soft);font-weight:400">（{len(r["kids"])} 支）</span>' if r.get('kids') else ''))
+                else:
+                    c = md(c)
+                out.append(f'<td{dv}>{c}</td>')
+            return ''.join(out)
+        body = ''
+        for g in tr['groups']:
+            cls = 'g' + (' hl' if g.get('hl') else '') + (' has-k' if g.get('kids') else '')
+            body += f'<tbody><tr class="{cls}">{cells(g)}</tr>' + ''.join(f'<tr class="k">{cells(k, True)}</tr>' for k in g.get('kids', [])) + '</tbody>'
+        tbl = ('<div class="ex-tree-bar"><button type="button" data-tree-all>全部展開</button><span>點組別列展開各素材（Row #）；點欄名排序（組內素材依該欄排序，再點一次反向）</span></div>'
+               f'<div class="ex-tbl ex-tree"><table><thead><tr>{th}</tr></thead>{body}</table></div>' +
+               (f'<p class="ex-note">{md(tr["note"])}</p>' if tr.get('note') else ''))
     bl = ('<ul class="ex-list">' + ''.join(f'<li>{md(b)}</li>' for b in d.get('bullets', [])) + '</ul>') if d.get('bullets') else ''
     rc = ''
     if d.get('reco'):
@@ -90,6 +159,8 @@ def apply(html, blocks):
     if edt:
         body += ('\n  <div class="ex-editor"><div class="part-head" id="partEd"><h2>編輯者專用</h2><span>只有編輯者看得到（檢視者模式也會隱藏）</span></div>\n  ' +
                  '\n  '.join(block(b) for b in edt) + '</div>')
+    if any(b.get('tree') for b in blocks):
+        body += '\n' + TREE_JS
     body += '\n' + END
     if edt and EDITOR_HOOK[1] not in html:
         assert EDITOR_HOOK[0] in html, 'canEdit hook not found'
