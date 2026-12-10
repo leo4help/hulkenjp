@@ -5,7 +5,8 @@
 
 區塊格式：
 {"id": "edm", "nav": "專題 · 黑五 EDM", "title": str, "tag": str, "lead": str,
- "table": {"head": [...], "rows": [[...], ...], "note": str},
+ "table": {"head": [...], "rows": [[...], ...], "note": str,
+           "hl": [1]},                # 選填：要加底色強調的列（0 起算，W49 起）
  "bullets": [str, ...],          # **粗體** → <b>
  "reco_title": str, "reco": [str, ...], "foot": str,
  "editor": true}                 # 選填：編輯者專用區塊（W48 起）→ 放在報告最後的獨立段落，只有 canEdit 且非檢視者模式才顯示
@@ -29,6 +30,7 @@ CSS = CSS_MARK + '''
   .ex-tbl th{background:#faf6ef;font-weight:700;color:var(--ink-soft);}
   .ex-tbl th:first-child,.ex-tbl td:first-child{text-align:left;}
   .ex-tbl tr:last-child td{border-bottom:0;}
+  .ex-tbl tr.hl td{background:#fff4d6;}
   .ex-note{font-size:12px;color:var(--ink-soft);line-height:1.7;margin:0;}
   .ex-list{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px;font-size:13.5px;line-height:1.75;}
   .ex-reco{background:#f3f7fd;border-radius:10px;padding:12px 16px;}
@@ -57,7 +59,7 @@ def block(d):
     tbl = ''
     if t:
         tbl = ('<div class="ex-tbl"><table><thead><tr>' + ''.join(f'<th>{md(h)}</th>' for h in t['head']) +
-               '</tr></thead><tbody>' + ''.join('<tr>' + ''.join(f'<td>{md(c)}</td>' for c in r) + '</tr>' for r in t['rows']) +
+               '</tr></thead><tbody>' + ''.join(('<tr class="hl">' if i in t.get('hl', []) else '<tr>') + ''.join(f'<td>{md(c)}</td>' for c in r) + '</tr>' for i, r in enumerate(t['rows'])) +
                '</tbody></table></div>' + (f'<p class="ex-note">{md(t["note"])}</p>' if t.get('note') else ''))
     bl = ('<ul class="ex-list">' + ''.join(f'<li>{md(b)}</li>' for b in d.get('bullets', [])) + '</ul>') if d.get('bullets') else ''
     rc = ''
