@@ -167,6 +167,8 @@ def _section(hl, week=''):
              '<div class="hl-form" id="hlForm" hidden></div>']
     if hl.get('chart'):
         parts.append(_svg(hl['chart']))
+    if hl.get('image'):  # W50 起：圖片（路徑相對於週報資料夾），點擊可放大
+        parts.append(f'<figure class="hl-img" style="margin:4px 0 8px"><img src="{_e(hl["image"])}" alt="{_e(hl.get("image_alt", ""))}" class="js-zoom" style="display:block;width:100%;max-width:{int(hl.get("image_width", 760))}px;border-radius:12px;cursor:zoom-in"></figure>')
     parts.append('<ul class="hl-list" id="hlBullets">' + ''.join(f'<li>{_md(b)}</li>' for b in text['bullets']) + '</ul>')
     builtin = json.dumps(text, ensure_ascii=False).replace('</', '<\\/')
     return (f'  <section id="highlight" data-week="{_e(week)}">\n'
