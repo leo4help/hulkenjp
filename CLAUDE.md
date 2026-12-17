@@ -501,3 +501,4 @@ Hulken Weekly Report/
 - 新 Row 226（Rena 二次利用，W49 建議的優先候選，已上架）、262–273；縮圖 267／268 輪播用原圖縮寬 228，其餘 64×64。Brief 的 origin_tag 對新 KOL Row（266、269、270、271、273）空白，依 A:KOL 自動歸 KOL。
 - **shopify_first_last_click.json 格式：** `update_assist_coef.py` 要的 rows 是「list of lists」（欄位順序 utm_content, total_sales__first_click, total_sales__last_click, orders__first_click, orders__last_click），utm_content 空值要存成空字串；graphql shopifyqlQuery 回傳的是 dict rows，存檔前要轉換。
 - Meta 逐日撈 7 次（每天一次 ad-level）與帳戶層級日花費完全一致；廣告層級營收加總比帳戶層級略少（¥6,461,015 vs ¥6,494,315），報告用廣告層級。
+- **W50 專題：Amazon 黑五 SB 成效（Caro 轉顧問報告，12/17）：** 顧問 ROAS 10.9＝API 重抓全期（¥138,461／¥1,508,734，sb-searchterm 11/26–12/16）；品牌字佔銷售 65%（ROAS 50.3），非品牌 ROAS 4.44。週報當時較低是 SB 14 天歸因尚未補齊（W48＋W49 當時合計 ¥1,228,716）。API 只看到 1 個 SB 活動／1 個廣告群組，顧問的 H1／H2 應是同活動內兩組標題。
