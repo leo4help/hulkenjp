@@ -494,3 +494,10 @@ Hulken Weekly Report/
 - W49 資料備註：Amazon 平台 12/9 於 12/10 補上（業務報告 ¥351,981／19 件／1,362 工作階段，七天 ¥15,891,136／980 單／28,703；已移除 prevCmp、重跑 v2 並改 extra_sections.json 資料說明；Bridge Bot_每日平台業績 已補 Amazon 11/28–12/9，來源標「Claude 手動補」）；Google 12/9 轉換可能延遲；樂天 SS 12/4–12/11，TDA 12/4 起、RPP 12/5 起（720h 歸因）；Bridge Bot_樂天流量仍停在 11/25（改用 R-Karte）；Brief checks error 0／warn 9。新素材縮圖 256–261（257 輪播用原圖縮寬 228，其餘 64×64）。
 - **extra_sections 表格可強調列（W49 起）：** `table.hl` = 要加底色（#fff4d6）的列索引（0 起算），由 `scripts/week_extra.py` 處理。
 - **extra_sections 可展開＋排序表格（W49 起）：** 區塊用 `tree` 取代 `table`：`groups[{cells, v, hl, kids[{row, cells, v}]}]`，`v`＝排序用的原始數值（null 不參與排序）、`sort_from`＝從第幾欄開始可排序。點組別列展開各 Row（含縮圖、#Row），點欄名排序組內素材（再點反向），另有「全部展開」按鈕。W49 二次運用比較表即用此格式（資料由 _cache 的 Meta 逐日資料＋brief_kol_daily_cost 依 ref_row 算授權金）。
+
+## W50（2026-12-10～12-16）備註
+- 資料：Amazon 平台 12/16 未提供（prevCmp 12/3–12/8＝¥15,459,960／956／27,341，Seller Central 目前數字，與 W49 當時略有差異）；Amazon SB Ads API 0 筆（黑五 SB 已停）；ChatGPT 只有 12/10–12/11 有花費 ¥2,649；樂天 SS 12/11 結束（TDA 只投 12/10、RPP 到 12/11）；W49 的 RPP／TDA 營收之後成長（RPP ¥1,163,937→¥1,710,907、TDA ¥532,971→¥808,956），W49 報告未回改；Bridge Bot_樂天流量仍停在 11/25；Brief checks warn 13。
+- Shopify 本週 ¥8,013,255／467 單（12/8 起單日業績明顯放大）。
+- 新 Row 226（Rena 二次利用，W49 建議的優先候選，已上架）、262–273；縮圖 267／268 輪播用原圖縮寬 228，其餘 64×64。Brief 的 origin_tag 對新 KOL Row（266、269、270、271、273）空白，依 A:KOL 自動歸 KOL。
+- **shopify_first_last_click.json 格式：** `update_assist_coef.py` 要的 rows 是「list of lists」（欄位順序 utm_content, total_sales__first_click, total_sales__last_click, orders__first_click, orders__last_click），utm_content 空值要存成空字串；graphql shopifyqlQuery 回傳的是 dict rows，存檔前要轉換。
+- Meta 逐日撈 7 次（每天一次 ad-level）與帳戶層級日花費完全一致；廣告層級營收加總比帳戶層級略少（¥6,461,015 vs ¥6,494,315），報告用廣告層級。
