@@ -503,3 +503,8 @@ Hulken Weekly Report/
 - Meta 逐日撈 7 次（每天一次 ad-level）與帳戶層級日花費完全一致；廣告層級營收加總比帳戶層級略少（¥6,461,015 vs ¥6,494,315），報告用廣告層級。
 - **W50 專題：Amazon 黑五 SB 成效（Caro 轉顧問報告，12/17）：** 顧問 ROAS 10.9＝API 重抓全期（¥138,461／¥1,508,734，sb-searchterm 11/26–12/16）；品牌字佔銷售 65%（ROAS 50.3），非品牌 ROAS 4.44。週報當時較低是 SB 14 天歸因尚未補齊（W48＋W49 當時合計 ¥1,228,716）。API 只看到 1 個 SB 活動／1 個廣告群組，顧問的 H1／H2 應是同活動內兩組標題。
 - **Highlight 支援圖片（W50 起）：** highlights.json 加 `image`（相對週報資料夾的路徑）、`image_alt`、`image_width`（預設 760），`week_highlight.py` 在導言下方顯示、可點擊放大。W50 Highlight＝使用者新上線的 Meta 自動化預算調整排程流程圖（2026W50/auto_budget_flow.png，只在 W50 出現）。push 要加圖片檔與 highlights.json。
+
+## W51（2026-12-17～12-23）備註
+- **Meta MCP「Tool definitions have changed」：** 使用者重連連接器後仍出現時，呼叫 ads_get_ad_entities 時**不要帶 `tool_version_hash`** 就能用（2026-12-24 確認）。
+- 資料：Amazon 平台 12/23 未提供（prevCmp 12/10–12/15＝¥2,295,875／125／9,097）；W50 Amazon 12/16 已出，manual_inputs 用 `prev_amazon_platform` 補 W50 七天（¥2,697,853／147／10,563），W50 報告本身未回改；SB 0 筆；ChatGPT 本週 0；樂天 RPP 沒投、TDA 12/19 起恢復；Bot_樂天流量仍停在 11/25；Brief checks warn 19。
+- 新 Row 274（maki）、275–282；縮圖都是影片 64×64（URL 存 `_data/thumbs.json`，device 端用 urllib 下載，不用把網址貼進指令）。R276 emma 首週花費 ¥142,898。
