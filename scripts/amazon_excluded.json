@@ -1,0 +1,102 @@
+{
+ "note": "Amazon SP 已排除清單（Amazon - AUTO Campaign 廣告活動層級的負面關鍵字／負面產品）。週報的建議排除清單會把這裡的項目標成「已執行」。",
+ "campaign": "Amazon - AUTO Campaign",
+ "items": [
+  {
+   "term": "キャスター付きショッピングバッグ",
+   "type": "負面關鍵字（排除確切文字）",
+   "date": "2026-11-11",
+   "by": "Claude（使用者指示）"
+  },
+  {
+   "term": "b0dztts6dh",
+   "type": "負面產品",
+   "date": "2026-11-11",
+   "by": "Claude（使用者指示）"
+  },
+  {
+   "term": "b0h4t1r4h2",
+   "type": "負面產品",
+   "date": "2026-11-11",
+   "by": "Claude（使用者指示）"
+  },
+  {
+   "term": "b088thltcl",
+   "type": "負面產品",
+   "date": "2026-11-11",
+   "by": "Claude（使用者指示）"
+  },
+  {
+   "term": "b0d8q4794h",
+   "type": "負面產品",
+   "date": "2026-11-11",
+   "by": "Claude（使用者指示）"
+  },
+  {
+   "term": "b0gvs19clb",
+   "type": "負面產品",
+   "date": "2026-11-11",
+   "by": "Claude（使用者指示）"
+  },
+  {
+   "term": "b06wp2r1h6",
+   "type": "負面產品",
+   "date": "2026-11-11",
+   "by": "Claude（使用者指示）"
+  },
+  {
+   "term": "b0fsrvctj7",
+   "type": "負面產品",
+   "date": "2026-11-11",
+   "by": "Claude（使用者指示）"
+  },
+  {
+   "term": "ショッピングカート",
+   "type": "負面關鍵字（排除確切文字）",
+   "date": "",
+   "by": "既有"
+  },
+  {
+   "term": "ショッピングキャリ",
+   "type": "負面關鍵字（排除確切文字）",
+   "date": "",
+   "by": "既有"
+  },
+  {
+   "term": "b0c9ht8t13",
+   "type": "負面產品",
+   "date": "",
+   "by": "既有"
+  },
+  {
+   "term": "b0d2qbxf2w",
+   "type": "負面產品",
+   "date": "",
+   "by": "既有"
+  },
+  {
+   "term": "b005mi0wnk",
+   "type": "負面產品",
+   "date": "",
+   "by": "既有"
+  },
+  {
+   "term": "b0cy88mqhg",
+   "type": "負面產品",
+   "date": "",
+   "by": "既有"
+  },
+  {
+   "term": "b0dnfs3b2w",
+   "type": "負面產品",
+   "date": "",
+   "by": "既有"
+  },
+  {
+   "term": "b0f83xfqdb",
+   "type": "負面產品",
+   "date": "2026-12-24",
+   "by": "Claude（使用者指示，Ads API）"
+  }
+ ]
+}
